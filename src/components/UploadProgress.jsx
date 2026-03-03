@@ -1,6 +1,6 @@
 import { AlertCircle, CheckCircle2 } from 'lucide-react'
 
-export default function UploadProgress({ filename, progress, error }) {
+export default function UploadProgress({ filename, progress, error, compressing }) {
   if (!filename && !error) return null
 
   if (error) {
@@ -24,24 +24,33 @@ export default function UploadProgress({ filename, progress, error }) {
           }
           <p className="text-sm text-slate-700 font-medium truncate">{filename}</p>
         </div>
-        <span className={[
-          'text-sm font-semibold ml-3 flex-shrink-0',
-          isDone ? 'text-green-600' : 'text-brand-600',
-        ].join(' ')}>
-          {progress}%
-        </span>
+        {!compressing && (
+          <span className={[
+            'text-sm font-semibold ml-3 flex-shrink-0',
+            isDone ? 'text-green-600' : 'text-brand-600',
+          ].join(' ')}>
+            {progress}%
+          </span>
+        )}
       </div>
-      <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
-        <div
-          className={[
-            'h-1.5 rounded-full transition-all duration-300',
-            isDone ? 'bg-green-500' : 'bg-brand-500',
-          ].join(' ')}
-          style={{ width: `${progress}%` }}
-        />
-      </div>
+      {!compressing && (
+        <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
+          <div
+            className={[
+              'h-1.5 rounded-full transition-all duration-300',
+              isDone ? 'bg-green-500' : 'bg-brand-500',
+            ].join(' ')}
+            style={{ width: `${progress}%` }}
+          />
+        </div>
+      )}
       <p className="text-xs text-slate-400 mt-1.5">
-        {progress < 100 ? 'Uploading to storage…' : 'Saving metadata…'}
+        {compressing
+          ? 'Compressing file…'
+          : progress < 100
+            ? 'Uploading to storage…'
+            : 'Saving metadata…'
+        }
       </p>
     </div>
   )

@@ -5,6 +5,7 @@ import {
   FileIcon, Image, Film, Music, Archive, Code,
 } from 'lucide-react'
 import { fetchFileById, incrementDownloadCount, getPublicUrl } from '../lib/supabase.js'
+import { decompressBlob } from '../lib/compression.js'
 
 function formatBytes(bytes) {
   if (!bytes) return '0 B'
@@ -55,20 +56,39 @@ export default function DownloadPage() {
     // Fire-and-forget: increment counter, don't block download
     incrementDownloadCount(file.id).catch(console.warn)
 
-    const publicUrl = getPublicUrl(file.storage_key)
-    const link = document.createElement('a')
-    link.href = publicUrl
-    link.download = file.name
-    link.target = '_blank'
-    link.rel = 'noopener noreferrer'
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
+    try {
+      const publicUrl = getPublicUrl(file.storage_key)
 
-    setTimeout(() => {
-      setDownloading(false)
+      if (file.is_compressed) {
+        // Fetch as blob, decompress in-browser, then trigger download
+        const response = await fetch(publicUrl)
+        const compressedBlob = await response.blob()
+        const decompressed = await decompressBlob(compressedBlob, file.mime_type)
+        const objectUrl = URL.createObjectURL(decompressed)
+        const link = document.createElement('a')
+        link.href = objectUrl
+        link.download = file.name
+        document.body.appendChild(link)
+        link.click()
+        document.body.removeChild(link)
+        setTimeout(() => URL.revokeObjectURL(objectUrl), 1000)
+      } else {
+        const link = document.createElement('a')
+        link.href = publicUrl
+        link.download = file.name
+        link.target = '_blank'
+        link.rel = 'noopener noreferrer'
+        document.body.appendChild(link)
+        link.click()
+        document.body.removeChild(link)
+      }
+
       setDownloaded(true)
-    }, 1500)
+    } catch {
+      // Let the user retry on failure
+    } finally {
+      setDownloading(false)
+    }
   }
 
   return (
@@ -163,7 +183,10 @@ export default function DownloadPage() {
                   ? <Loader2 className="w-5 h-5 animate-spin" />
                   : <Download className="w-5 h-5" />
                 }
-                {downloading ? 'Preparing download…' : downloaded ? 'Downloaded!' : 'Download file'}
+                {downloading
+                  ? (file.is_compressed ? 'Decompressing…' : 'Preparing download…')
+                  : downloaded ? 'Downloaded!' : 'Download file'
+                }
               </button>
 
               <p className="text-xs text-slate-300 mt-5">

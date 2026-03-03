@@ -1,23 +1,24 @@
 import { useState, useEffect, useCallback } from 'react'
 import { fetchAllFiles, deleteFileRecord, deleteFromStorage } from '../lib/supabase.js'
 
-export function useFiles() {
-  const [files, setFiles]     = useState([])
+export function useFiles(userId) {
+  const [files,   setFiles]   = useState([])
   const [loading, setLoading] = useState(true)
-  const [error, setError]     = useState(null)
+  const [error,   setError]   = useState(null)
 
   const loadFiles = useCallback(async () => {
+    if (!userId) return
     setLoading(true)
     setError(null)
     try {
-      const data = await fetchAllFiles()
+      const data = await fetchAllFiles(userId)
       setFiles(data)
     } catch (err) {
       setError(err.message)
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [userId])
 
   useEffect(() => { loadFiles() }, [loadFiles])
 
@@ -26,14 +27,13 @@ export function useFiles() {
   }, [])
 
   const removeFile = useCallback(async (fileId, storageKey) => {
-    // Optimistic removal — feels instant to the user
     setFiles(prev => prev.filter(f => f.id !== fileId))
     try {
       await deleteFromStorage(storageKey)
       await deleteFileRecord(fileId)
     } catch (err) {
       setError(err.message)
-      loadFiles() // revert on failure
+      loadFiles()
     }
   }, [loadFiles])
 
